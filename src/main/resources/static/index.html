@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Ticket Booking System</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 950px; margin: auto; }
+        header { background: #d84e55; color: white; padding: 20px; border-radius: 10px; text-align: center; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: #ddd; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 8px; }
+        .tab-btn.active { background: #d84e55; color: white; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        input, button { padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; }
+        input { flex: 1; min-width: 150px; }
+        .btn-primary { background: #d84e55; color: white; border: none; cursor: pointer; font-weight: bold; }
+        .btn-primary:hover { background: #b93c42; }
+        .bus-item { border: 1px solid #e0e0e0; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .seats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 320px; margin: 15px 0; }
+        .seat { padding: 10px; text-align: center; border: 1px solid #28a745; border-radius: 5px; cursor: pointer; background: #e8f5e9; font-weight: bold; }
+        .seat.booked { background: #ccc; border-color: #999; color: #666; cursor: not-allowed; }
+        .seat.selected { background: #28a745; color: white; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+		<header style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+		    <img src="images.jpg" alt="Bus Banner" style="width: 110px; height: 75px; object-fit: cover; border-radius: 8px; border: 2px solid white;">
+		    <div>
+		        <h1 style="margin: 0;">RedBus Clone — Online Bus Ticket Booking</h1>
+		        <p style="margin: 5px 0 0;">Search Buses, Select Seats & Book Instantly</p>
+		    </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('search')"> Search & Book</button>
+        <button class="tab-btn" onclick="showTab('bookings')">🎟 My Bookings</button>
+        <button class="tab-btn" onclick="showTab('admin')"> Admin (Add Bus)</button>
+    </div>
+
+    <!-- TAB 1: SEARCH & BOOK -->
+    <div id="tab-search" class="card">
+        <h3>Find Your Bus</h3>
+        <div class="form-row">
+            <input type="text" id="searchSource" placeholder="From (e.g., Jalgaon)">
+            <input type="text" id="searchDest" placeholder="To (e.g., Pune)">
+            <input type="date" id="searchDate">
+            <button class="btn-primary" onclick="searchBuses()">Search Buses</button>
+            <button onclick="loadAllBuses()">Show All</button>
+        </div>
+        <div id="busList"></div>
+
+        <!-- SEAT SELECTION MODAL SECTION -->
+        <div id="seatSection" class="card hidden" style="border: 2px solid #d84e55;">
+            <h3 id="selectedBusTitle">Select Seat</h3>
+            <div class="seats-grid" id="seatsGrid"></div>
+            <div class="form-row">
+                <input type="text" id="passengerName" placeholder="Passenger Full Name">
+                <input type="email" id="passengerEmail" placeholder="Passenger Email">
+                <button class="btn-primary" onclick="confirmBooking()">Confirm & Pay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: MY BOOKINGS -->
+    <div id="tab-bookings" class="card hidden">
+        <h3>Check Your Tickets</h3>
+        <div class="form-row">
+            <input type="email" id="lookupEmail" placeholder="Enter your email to view tickets">
+            <button class="btn-primary" onclick="loadMyBookings()">View Tickets</button>
+        </div>
+        <div id="myBookingsList"></div>
+    </div>
+
+    <!-- TAB 3: ADMIN ADD BUS -->
+    <div id="tab-admin" class="card hidden">
+        <h3>Add New Bus Schedule</h3>
+        <div class="form-row">
+            <input type="text" id="busName" placeholder="Bus Name (e.g., Shivshahi AC)">
+            <input type="text" id="busNumber" placeholder="Bus No (e.g., MH-19-AB-1234)">
+        </div>
+        <div class="form-row">
+            <input type="text" id="busSource" placeholder="Source (e.g., Jalgaon)">
+            <input type="text" id="busDest" placeholder="Destination (e.g., Pune)">
+            <input type="date" id="busDate">
+        </div>
+        <div class="form-row">
+            <input type="text" id="busTime" placeholder="Departure Time (e.g., 09:30 PM)">
+            <input type="number" id="busPrice" placeholder="Ticket Price (₹)">
+            <input type="number" id="busSeats" placeholder="Total Seats (e.g., 20)" value="20">
+        </div>
+        <button class="btn-primary" onclick="addBus()">+ Add Bus</button>
+    </div>
+</div>
+
+<script>
+    const API = "http://localhost:8082/api";
+    let currentBusId = null;
+    let selectedSeat = null;
+
+    function showTab(tab, btn) {
+        document.querySelectorAll('.card[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tab).classList.remove('hidden');
+        if (btn) btn.classList.add('active');
+        if (tab === 'search') loadAllBuses();
+    }
+
+    async function addBus() {
+        const bus = {
+            busName: document.getElementById('busName').value,
+            busNumber: document.getElementById('busNumber').value,
+            source: document.getElementById('busSource').value,
+            destination: document.getElementById('busDest').value,
+            travelDate: document.getElementById('busDate').value,
+            departureTime: document.getElementById('busTime').value,
+            price: parseFloat(document.getElementById('busPrice').value),
+            totalSeats: parseInt(document.getElementById('busSeats').value)
+        };
+        const res = await fetch(API + "/buses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bus)
+        });
+        if (res.ok) {
+            alert("Bus Added Successfully!");
+            loadAllBuses();
+        } else {
+            alert("Error adding bus! Check all fields.");
+        }
+    }
+
+    async function loadAllBuses() {
+        const res = await fetch(API + "/buses");
+        renderBuses(await res.json());
+    }
+
+    async function searchBuses() {
+        const s = document.getElementById('searchSource').value;
+        const d = document.getElementById('searchDest').value;
+        const dt = document.getElementById('searchDate').value;
+        const res = await fetch(API + "/buses/search?source=" + s + "&destination=" + d + "&date=" + dt);
+        renderBuses(await res.json());
+    }
+
+    function renderBuses(buses) {
+        const list = document.getElementById('busList');
+        if (!buses || !buses.length) {
+            list.innerHTML = "<p>No buses found. Add a bus from the Admin tab first!</p>";
+            return;
+        }
+		list.innerHTML = buses.map(b =>
+		    '<div class="bus-item">' +
+		        '<div style="display: flex; align-items: center; gap: 15px;">' +
+		            '<img src="images.jpg" alt="Bus" style="width: 90px; height: 65px; object-fit: cover; border-radius: 6px;">' +
+		            '<div>' +
+		                '<strong>' + b.busName + '</strong> (' + b.busNumber + ')<br>' +
+		                b.source + ' &rarr; ' + b.destination + ' | Date: ' + b.travelDate + ' | Time: ' + b.departureTime + '<br>' +
+		                '<small>Available Seats: <b>' + b.availableSeats + '/' + b.totalSeats + '</b></small>' +
+		            '</div>' +
+		        '</div>' +
+		        '<div>' +
+		            '<h3>&#8377;' + b.price + '</h3>' +
+		            '<button class="btn-primary" onclick="openSeatSelector(' + b.id + ', \'' + b.busName + '\', ' + b.totalSeats + ', ' + b.price + ')">Select Seats</button>' +
+		        '</div>' +
+		    '</div>'
+		).join('');
+    }
+
+    async function openSeatSelector(busId, busName, totalSeats, price) {
+        currentBusId = busId;
+        selectedSeat = null;
+        document.getElementById('seatSection').classList.remove('hidden');
+        document.getElementById('selectedBusTitle').innerText = "Select Seat for " + busName + " (₹" + price + ")";
+
+        const res = await fetch(API + "/buses/" + busId + "/booked-seats");
+        const booked = await res.json();
+
+        const grid = document.getElementById('seatsGrid');
+        grid.innerHTML = "";
+        for (let i = 1; i <= totalSeats; i++) {
+            const seatCode = "S" + i;
+            const isBooked = booked.includes(seatCode);
+            const div = document.createElement('div');
+            div.className = "seat" + (isBooked ? " booked" : "");
+            div.innerText = seatCode;
+            if (!isBooked) {
+                div.onclick = () => {
+                    document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+                    div.classList.add('selected');
+                    selectedSeat = seatCode;
+                };
+            }
+            grid.appendChild(div);
+        }
+    }
+
+    async function confirmBooking() {
+        if (!selectedSeat) return alert("Please select a seat first!");
+        const payload = {
+            busId: currentBusId,
+            passengerName: document.getElementById('passengerName').value,
+            passengerEmail: document.getElementById('passengerEmail').value,
+            seatNumber: selectedSeat
+        };
+        const res = await fetch(API + "/bookings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert("Ticket Confirmed! Booking ID: #" + data.id + ", Seat: " + data.seatNumber);
+            document.getElementById('seatSection').classList.add('hidden');
+            loadAllBuses();
+        } else {
+            alert("Error: " + (data.error || "Booking failed"));
+        }
+    }
+
+    async function loadMyBookings() {
+        const email = document.getElementById('lookupEmail').value;
+        const res = await fetch(API + "/bookings?email=" + email);
+        const bookings = await res.json();
+        document.getElementById('myBookingsList').innerHTML = bookings.map(bk =>
+            '<div class="bus-item">' +
+                '<div>' +
+                    '<strong>Booking #' + bk.id + '</strong> &mdash; Seat: <b>' + bk.seatNumber + '</b> | Status: <b>' + bk.status + '</b><br>' +
+                    'Passenger: ' + bk.passengerName + ' | Paid: &#8377;' + bk.amountPaid +
+                '</div>' +
+                (bk.status === 'CONFIRMED' ? '<button onclick="cancelTicket(' + bk.id + ')">Cancel Ticket</button>' : '') +
+            '</div>'
+        ).join('');
+    }
+
+    async function cancelTicket(id) {
+        const res = await fetch(API + "/bookings/" + id + "/cancel", { method: "PUT" });
+        if (res.ok) {
+            alert("Ticket Cancelled!");
+            loadMyBookings();
+            loadAllBuses();
+        }
+    }
+
+    loadAllBuses();
+</script>
+</body>
+</html>
